@@ -24,7 +24,41 @@ env:
   PLATFORMS: linux/amd64,linux/arm64
 
 jobs:
+  # Runs the CWL with cwltool on an image built from this commit:
+  # nothing is published unless the Application Package actually works.
+  cwl:
+    name: CWL (cwltool)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install cwltool
+
+      - name: Validate
+        run: |
+          cwltool --validate tool.cwl
+          cwltool --validate "workflow.cwl#word_sorter_pipeline"
+
+      - name: Build the image locally
+        run: docker build -t localhost/word-sorter:ci .
+
+      - name: Run tool.cwl and workflow.cwl with the local image
+        run: |
+          mkdir -p build
+          for f in tool.cwl workflow.cwl; do
+            sed -E "s#^([[:space:]]*dockerPull:).*#\1 localhost/word-sorter:ci#" "$f" > "build/$f"
+          done
+          cwltool --outdir build/out-tool build/tool.cwl --text "pear apple Banana"
+          cwltool --outdir build/out-workflow "build/workflow.cwl#word_sorter_pipeline" --text "pear apple Banana"
+          test "$(cat build/out-tool/sorted_words.txt)" = "apple Banana pear"
+          test "$(cat build/out-workflow/sorted_words.txt)" = "apple Banana pear"
+
   image:
+    needs: cwl
     runs-on: ubuntu-latest
     permissions:
       contents: write      # GitHub Release (tags only)
@@ -94,7 +128,7 @@ jobs:
       - name: Smoke test
         run: |
           docker buildx build --load --platform linux/amd64 -t word-sorter:test .
-          docker run --rm -v "$PWD:/output" word-sorter:test "pear apple Banana" /output/sorted.txt
+          docker run --rm -v "$PWD:/output" word-sorter:test word-sorter "pear apple Banana" /output/sorted.txt
           test "$(cat sorted.txt)" = "apple Banana pear"
 
       - name: GitHub artifact attestation (SLSA build provenance)

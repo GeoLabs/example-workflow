@@ -40,7 +40,7 @@ jobs:
 
       - name: Validate
         run: |
-          cwltool --validate tool.cwl
+          cwltool --validate "tool.cwl#word_sorter"
           cwltool --validate "workflow.cwl#word_sorter_pipeline"
 
       - name: Build the image locally
@@ -52,7 +52,7 @@ jobs:
           for f in tool.cwl workflow.cwl; do
             sed -E "s#^([[:space:]]*dockerPull:).*#\1 localhost/word-sorter:ci#" "$f" > "build/$f"
           done
-          cwltool --outdir build/out-tool build/tool.cwl --text "pear apple Banana"
+          cwltool --outdir build/out-tool "build/tool.cwl#word_sorter" --text "pear apple Banana"
           cwltool --outdir build/out-workflow "build/workflow.cwl#word_sorter_pipeline" --text "pear apple Banana"
           test "$(cat build/out-tool/sorted_words.txt)" = "apple Banana pear"
           test "$(cat build/out-workflow/sorted_words.txt)" = "apple Banana pear"

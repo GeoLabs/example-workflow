@@ -36,7 +36,7 @@ gh attestation verify oci://ghcr.io/geolabs/example-workflow:<tag> --owner GeoLa
 ## Run with CWL
 
 ```sh
-cwltool tool.cwl --text "pear apple Banana"
+cwltool tool.cwl#word_sorter --text "pear apple Banana"
 cwltool workflow.cwl#word_sorter_pipeline --text "pear apple Banana"
 ```
 
